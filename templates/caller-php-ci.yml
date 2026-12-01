@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  ci:
+    uses: paypaycomvn/ci-workflows/.github/workflows/ci-php.yml@v1
+    with:
+      php-version: '8.3'
+      # Optional overrides:
+      # php-extensions: 'mbstring, xml, curl, zip, pdo, pdo_mysql'
+      # runs-on: 'self-hosted'
+      # registry: 'ghcr.io'
+      # docker-enabled: true
+    # Optional secrets for custom registry (Harbor / ECR):
+    # secrets:
+    #   REGISTRY_USERNAME: ${{ secrets.REGISTRY_USERNAME }}
+    #   REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}

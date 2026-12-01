@@ -1,0 +1,116 @@
+name: Central Java CI (Phase 1 - Build & Docker)
+
+on:
+  workflow_call:
+    inputs:
+      java-version:
+        description: 'JDK version (e.g. 17, 21)'
+        type: string
+        default: '21'
+      java-distribution:
+        description: 'JDK distribution'
+        type: string
+        default: 'temurin'
+      build-tool:
+        description: 'Build tool: maven | gradle'
+        type: string
+        default: 'maven'
+      working-directory:
+        description: 'Project root directory'
+        type: string
+        default: '.'
+      runs-on:
+        description: 'K8s self-hosted runner label'
+        type: string
+        default: 'self-hosted'
+      maven-args:
+        description: 'Extra Maven arguments'
+        type: string
+        default: '-B -ntp'
+      gradle-args:
+        description: 'Extra Gradle arguments'
+        type: string
+        default: '--no-daemon'
+      docker-enabled:
+        description: 'Enable Docker build & push'
+        type: boolean
+        default: true
+      registry:
+        description: 'Container registry host'
+        type: string
+        default: 'ghcr.io'
+      image-name:
+        description: 'Image name without registry (defaults to lowercase github.repository)'
+        type: string
+        default: ''
+      dockerfile:
+        description: 'Path to Dockerfile'
+        type: string
+        default: './Dockerfile'
+      docker-context:
+        description: 'Docker build context path'
+        type: string
+        default: '.'
+    secrets:
+      REGISTRY_USERNAME:
+        required: false
+      REGISTRY_PASSWORD:
+        required: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ${{ inputs.runs-on }}
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up JDK ${{ inputs.java-version }} & Cache
+        uses: actions/setup-java@c5195efece7bdfc987ee89a6779b512e2f0a17c9 # v4.7.1
+        with:
+          distribution: ${{ inputs.java-distribution }}
+          java-version: ${{ inputs.java-version }}
+          cache: ${{ inputs.build-tool }}
+
+      - name: Build with Maven (skip tests)
+        if: ${{ inputs.build-tool == 'maven' }}
+        shell: bash
+        run: |
+          if [ -f "./mvnw" ]; then
+            chmod +x ./mvnw
+            ./mvnw ${{ inputs.maven-args }} clean package -DskipTests
+          else
+            mvn ${{ inputs.maven-args }} clean package -DskipTests
+          fi
+
+      - name: Build with Gradle (skip tests)
+        if: ${{ inputs.build-tool == 'gradle' }}
+        shell: bash
+        run: |
+          if [ -f "./gradlew" ]; then
+            chmod +x ./gradlew
+            ./gradlew ${{ inputs.gradle-args }} assemble -x test
+          else
+            gradle ${{ inputs.gradle-args }} assemble -x test
+          fi
+
+  docker:
+    needs: build
+    if: ${{ inputs.docker-enabled }}
+    uses: ./.github/workflows/ci-docker.yml
+    with:
+      runs-on: ${{ inputs.runs-on }}
+      registry: ${{ inputs.registry }}
+      image-name: ${{ inputs.image-name }}
+      dockerfile: ${{ inputs.dockerfile }}
+      context: ${{ inputs.docker-context }}
+      push: ${{ github.event_name != 'pull_request' }}
+    secrets:
+      REGISTRY_USERNAME: ${{ secrets.REGISTRY_USERNAME }}
+      REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}

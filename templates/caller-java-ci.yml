@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  ci:
+    uses: paypaycomvn/ci-workflows/.github/workflows/ci-java.yml@v1
+    with:
+      java-version: '21'
+      build-tool: 'maven'
+      # Optional overrides:
+      # runs-on: 'self-hosted'
+      # registry: 'ghcr.io'
+      # docker-enabled: true
+    # Optional secrets for custom registry (Harbor / ECR):
+    # secrets:
+    #   REGISTRY_USERNAME: ${{ secrets.REGISTRY_USERNAME }}
+    #   REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
